@@ -263,7 +263,7 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
             style={{
               width: "100%",
               maxHeight: "400px",
-              objectFit: "contain",
+              objectFit: "cover",
               borderRadius: "8px",
               border: "1px solid #444",
             }}

@@ -1,7 +1,7 @@
 import axios from "axios";
 
-export const postComplaint = async ({title, description, location, imageUrl}) => {
-  const response = await axios.post('http://localhost:3000/', {title, description, location, imageUrl});
+export const postComplaint = async ({title, issueType, description, location, imageUrl, address}) => {
+  const response = await axios.post('http://localhost:3000/', {title, issueType, description, location, imageUrl, address});
   return response.data;
 }
 

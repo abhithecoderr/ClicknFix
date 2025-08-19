@@ -4,7 +4,7 @@ import { postComplaint } from "../services/complaint";
 import CameraCapture from "./CameraCapture";
 import { sendToCloudinary } from "../services/sendToCloudinary";
 
-// List of issue types
+// List of issue types (must match backend enum)
 const ISSUE_TYPES = [
   "Garbage Dump",
   "Clogged Drain",
@@ -17,11 +17,18 @@ const ISSUE_TYPES = [
 
 export default function ComplaintForm({ onClose }) {
   const [step, setStep] = useState(1);
+
+  // Extended data state to include full address
   const [data, setData] = useState({
     issueType: "",
     imageUrl: "",
     description: "",
-    location: "",
+    location: "", // e.g. "Near bus stop"
+    address: {
+      state: "",
+      town: "",
+      pincode: "",
+    },
   });
 
   const nextStep = () => setStep(step + 1);
@@ -29,7 +36,6 @@ export default function ComplaintForm({ onClose }) {
 
   const handlePhotoCapture = async (file) => {
     if (!file) {
-      // Cleanup on retake/clear
       if (data.imageUrl && data.imageUrl.startsWith("blob:")) {
         URL.revokeObjectURL(data.imageUrl);
       }
@@ -37,36 +43,56 @@ export default function ComplaintForm({ onClose }) {
       return;
     }
 
-    // Create local preview
     const previewUrl = URL.createObjectURL(file);
-
-    // Update state with preview
     setData((prev) => ({ ...prev, imageUrl: previewUrl, imageFile: file }));
 
-    // Upload to Cloudinary and update with real URL
     try {
       const cloudinaryUrl = await sendToCloudinary(file);
-      setData((prev) => ({ ...prev, imageUrl: cloudinaryUrl })); // Replace preview with real URL
+      setData((prev) => ({ ...prev, imageUrl: cloudinaryUrl }));
     } catch (err) {
       console.error("Upload failed:", err);
     }
   };
-  // Handle submission
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Validate required fields
+    const { state, town, pincode } = data.address;
+    if (!state || !town || !pincode) {
+      alert("Please fill in all address fields: State, Town, and Pincode.");
+      return;
+    }
+
+    // Prepare payload to match backend schema
     const payload = {
-      title: data.issueType,
-      ...data,
+      title: data.issueType, // or customize title
+      description: data.description,
+      issueType: data.issueType,
+      imageUrl: data.imageUrl,
+      location: data.location, // landmark or detailed location
+      address: {
+        state,
+        town,
+        pincode,
+      },
+      // townRef will be set on backend based on town+pincode
     };
-    await postComplaint(payload);
-    alert("✅ Complaint submitted!");
-    onClose();
+
+    try {
+      await postComplaint(payload);
+      alert("✅ Complaint submitted successfully!");
+      onClose();
+    } catch (err) {
+      console.error("Submission error:", err);
+      alert("❌ Failed to submit complaint. Please try again.");
+    }
   };
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-emerald-950 border border-emerald-800 rounded-xl w-full max-w-lg overflow-hidden shadow-2xl relative">
-        {/* Close (X) Button */}
+        {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full
@@ -77,7 +103,7 @@ export default function ComplaintForm({ onClose }) {
           ×
         </button>
 
-        {/* Progress Indicator */}
+        {/* Progress Bar */}
         <div className="flex bg-emerald-900/50">
           {[1, 2, 3].map((s) => (
             <div
@@ -119,7 +145,7 @@ export default function ComplaintForm({ onClose }) {
             </div>
           )}
 
-          {/* Step 2: Capture Image via Camera */}
+          {/* Step 2: Capture Image */}
           {step === 2 && (
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-emerald-200">
@@ -134,20 +160,19 @@ export default function ComplaintForm({ onClose }) {
                 label="Take a photo of the issue"
               />
 
-              {/* Show image preview summary */}
               {data.imageUrl && (
                 <div className="mt-3 p-2 bg-white/5 border border-emerald-800 rounded text-sm text-gray-300">
-                  ✅ Photo captured and ready!
+                  ✅ Photo captured and uploaded!
                 </div>
               )}
             </div>
           )}
 
-          {/* Step 3: Add Details */}
+          {/* Step 3: Add Details + Address */}
           {step === 3 && (
             <div className="space-y-5">
               <h2 className="text-xl font-bold text-emerald-200">
-                Add Details
+                Add Details & Location
               </h2>
 
               {/* Summary Box */}
@@ -157,10 +182,10 @@ export default function ComplaintForm({ onClose }) {
                   <span className="text-gray-200">{data.issueType}</span>
                 </p>
                 {data.imageUrl && (
-                  <div>
+                  <p>
                     <span className="text-emerald-300 font-medium">Image:</span>{" "}
                     <span className="text-gray-300">📸 Captured</span>
-                  </div>
+                  </p>
                 )}
               </div>
 
@@ -175,15 +200,15 @@ export default function ComplaintForm({ onClose }) {
                     setData({ ...data, description: e.target.value })
                   }
                   rows="3"
-                  placeholder="Add more details..."
+                  placeholder="Add more details like time observed, severity, etc."
                   className="w-full px-3 py-2 bg-white/10 border border-emerald-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
 
-              {/* Location */}
+              {/* Detailed Location */}
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1">
-                  Location <span className="text-red-400">*</span>
+                  Specific Location <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -191,9 +216,71 @@ export default function ComplaintForm({ onClose }) {
                   onChange={(e) =>
                     setData({ ...data, location: e.target.value })
                   }
-                  placeholder="e.g. Nehru Nagar, Pune"
+                  placeholder="e.g. Opposite Raj Mansion, Near School Gate"
                   className="w-full px-3 py-2 bg-white/10 border border-emerald-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   required
+                />
+              </div>
+
+              {/* State */}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">
+                  State <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={data.address.state}
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      address: { ...prev.address, state: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Maharashtra"
+                  className="w-full px-3 py-2 bg-white/10 border border-emerald-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  required
+                />
+              </div>
+
+              {/* Town */}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">
+                  Town / City / Area <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={data.address.town}
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      address: { ...prev.address, town: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Pune, Gandhinagar, Koramangala"
+                  className="w-full px-3 py-2 bg-white/10 border border-emerald-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  required
+                />
+              </div>
+
+              {/* Pincode */}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">
+                  Pincode <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={data.address.pincode}
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      address: { ...prev.address, pincode: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. 411001"
+                  className="w-full px-3 py-2 bg-white/10 border border-emerald-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  required
+                  pattern="\d{6}"
+                  title="Pincode must be 6 digits"
                 />
               </div>
             </div>
@@ -233,7 +320,7 @@ export default function ComplaintForm({ onClose }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={!data.location || !data.imageUrl}
+                  disabled={!data.location || !data.imageUrl || !data.address.state || !data.address.town || !data.address.pincode}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-sm font-medium transition"
                 >
                   Submit
