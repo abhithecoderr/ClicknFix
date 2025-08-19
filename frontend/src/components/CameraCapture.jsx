@@ -1,115 +1,192 @@
 // CameraCapture.js
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
 
 const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [photo, setPhoto] = useState(null);
-  const [error, setError] = useState('');
-  const [isMobile, setIsMobile] = useState(false);
+  const [photo, setPhoto] = useState(null); // Object URL for preview
+  const [error, setError] = useState("");
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
-  const streamRef = useRef(null); // To keep track of active stream
+  const streamRef = useRef(null);
 
-  // Detect if user is on mobile (for better camera UX)
-  useEffect(() => {
-    const mobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+  // Detect mobile for rear camera preference
+  const isMobile =
+    /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
       navigator.userAgent
     );
-    setIsMobile(mobile);
-  }, []);
 
-  // Handle opening the camera
-  const openCamera = () => {
-    setError('');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setError('❌ Camera API not supported in this browser.');
-      return;
+  // Stop camera stream
+  const stopStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     }
-    setIsCameraOpen(true); // This will trigger video element to render
   };
 
-  // Start camera stream after video element is rendered
+  // Open camera
+  const openCamera = () => {
+    setError("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError("❌ Camera API not supported in this browser.");
+      return;
+    }
+    setIsCameraOpen(true);
+  };
+
+  // Start camera stream
   useEffect(() => {
     if (!isCameraOpen) return;
 
-    let stream = null;
-
     const startCamera = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: isMobile ? 'environment' : 'user' }, // rear on mobile, front on laptop
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: isMobile ? "environment" : "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
         });
 
-        // Assign stream only if video element exists
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           streamRef.current = stream;
         }
       } catch (err) {
-        let message = '';
-        if (err.name === 'NotAllowedError') {
-          message = '❌ Camera access denied. Please allow camera access in your browser.';
-        } else if (err.name === 'NotFoundError') {
-          message = '❌ No camera found on this device.';
-        } else if (err.name === 'NotReadableError') {
-          message = '❌ Camera is being used by another app (Zoom, Teams, etc.). Close it and retry.';
-        } else {
-          message = `❌ Camera error: ${err.message}`;
+        let message = "❌ Camera error";
+        if (err.name === "NotAllowedError") {
+          message = "❌ Camera access denied. Please allow camera access.";
+        } else if (err.name === "NotFoundError") {
+          message = "❌ No camera found on this device.";
+        } else if (err.name === "NotReadableError") {
+          message = "❌ Camera is in use by another app. Close it and retry.";
         }
         setError(message);
-        setIsCameraOpen(false); // Go back to button
+        setIsCameraOpen(false);
       }
     };
 
     startCamera();
 
-    // Cleanup on unmount or closing
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    };
+    return () => stopStream();
   }, [isCameraOpen, isMobile]);
 
-  // Take photo from video stream
+  // Take photo with fixed 16:9 output and single compression
   const takePhoto = () => {
-    if (!videoRef.current || !canvasRef.current) return;
-
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    const context = canvas.getContext('2d');
+    if (!video || !canvas) return;
 
-    const { videoWidth, videoHeight } = video;
-    canvas.width = videoWidth;
-    canvas.height = videoHeight;
+    const ctx = canvas.getContext("2d");
+    const OUTPUT_WIDTH = 960;
+    const OUTPUT_HEIGHT = 540;
 
-    context.drawImage(video, 0, 0, videoWidth, videoHeight);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8); // Base64 string
+    canvas.width = OUTPUT_WIDTH;
+    canvas.height = OUTPUT_HEIGHT;
 
-    setPhoto(dataUrl);
-    setIsCameraOpen(false); // Close camera view
+    // Letterbox: black background
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 
-    if (onCapture) onCapture(dataUrl);
+    const videoAspect = video.videoWidth / video.videoHeight;
+    const outputAspect = OUTPUT_WIDTH / OUTPUT_HEIGHT;
+
+    let drawWidth, drawHeight, offsetX, offsetY;
+
+    if (videoAspect > outputAspect) {
+      // Fit height, center horizontally
+      drawHeight = OUTPUT_HEIGHT;
+      drawWidth = OUTPUT_HEIGHT * videoAspect;
+      offsetX = (OUTPUT_WIDTH - drawWidth) / 2;
+      offsetY = 0;
+    } else {
+      // Fit width, center vertically
+      drawWidth = OUTPUT_WIDTH;
+      drawHeight = OUTPUT_WIDTH / videoAspect;
+      offsetX = 0;
+      offsetY = (OUTPUT_HEIGHT - drawHeight) / 2;
+    }
+
+    ctx.drawImage(video, offsetX, offsetY, drawWidth, drawHeight);
+
+    // ✅ Single, fast compression pass
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+
+        const photoUrl = URL.createObjectURL(blob);
+        setPhoto(photoUrl);
+        setIsCameraOpen(false);
+
+        const file = new File([blob], `capture-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+
+        if (onCapture) onCapture(file);
+      },
+      "image/jpeg",
+      0.7 // Balanced quality: ~100–160KB
+    );
   };
 
-  // Retake photo
+  // Retake photo (cleanup old preview URL)
   const retakePhoto = () => {
+    if (photo) {
+      URL.revokeObjectURL(photo);
+    }
     setPhoto(null);
     if (onCapture) onCapture(null);
   };
 
-  // Handle file upload fallback
+  // Handle file upload fallback with same resizing
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-      setPhoto(result);
-      if (onCapture) onCapture(result);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const [width, height] = [960, 540];
+        canvas.width = width;
+        canvas.height = height;
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, width, height);
+
+        const aspect = img.width / img.height;
+        let drawWidth, drawHeight, offsetX, offsetY;
+
+        if (aspect > 16 / 9) {
+          drawWidth = width;
+          drawHeight = width / aspect;
+          offsetX = (width - drawWidth) / 2;
+          offsetY = 0;
+        } else {
+          drawHeight = height;
+          drawWidth = height * aspect;
+          offsetX = 0;
+          offsetY = (height - drawHeight) / 2;
+        }
+
+        ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+
+        canvas.toBlob(
+          (blob) => {
+            const compressedFile = new File([blob], file.name, {
+              type: "image/jpeg",
+            });
+            const photoUrl = URL.createObjectURL(blob);
+            setPhoto(photoUrl);
+            if (onCapture) onCapture(compressedFile);
+          },
+          "image/jpeg",
+          0.7
+        );
+      };
+      img.src = event.target.result;
     };
     reader.readAsDataURL(file);
   };
@@ -137,15 +214,16 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
 
           <div className="text-center text-sm text-gray-400">— or —</div>
 
-          <label className="block w-full py-2.5 text-center bg-gray-700 hover:bg-gray-600 text-gray-100 rounded-lg cursor-pointer transition text-sm">
-            📎 Choose from Gallery
+          <label className="block w-full">
             <input
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              capture="environment" // Opens camera on mobile
-              className="sr-only"
+              className="hidden"
             />
+            <div className="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium text-center cursor-pointer transition">
+              📁 Upload Photo
+            </div>
           </label>
         </div>
       )}
@@ -159,11 +237,11 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
             playsInline
             muted
             style={{
-              width: '100%',
-              maxHeight: '400px',
-              borderRadius: '8px',
-              backgroundColor: '#000',
-              display: 'block',
+              width: "100%",
+              maxHeight: "400px",
+              borderRadius: "8px",
+              backgroundColor: "#000",
+              display: "block",
             }}
           />
           <button
@@ -183,11 +261,11 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
             src={photo}
             alt="Captured issue"
             style={{
-              width: '100%',
-              maxHeight: '400px',
-              objectFit: 'contain',
-              borderRadius: '8px',
-              border: '1px solid #444',
+              width: "100%",
+              maxHeight: "400px",
+              objectFit: "contain",
+              borderRadius: "8px",
+              border: "1px solid #444",
             }}
           />
           <div className="flex gap-2">
@@ -203,7 +281,7 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
       )}
 
       {/* Hidden Canvas */}
-      <canvas ref={canvasRef} style={{ display: 'none' }} />
+      <canvas ref={canvasRef} style={{ display: "none" }} />
     </div>
   );
 };

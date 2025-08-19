@@ -3,6 +3,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import router from "./routes/complaintRouter.js";
+import signRouter from "./routes/sign.js";
 
 dotenv.config();
 
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use(cors());
 
 app.use(router);
+app.use(signRouter);
 
 mongoose
   .connect(mongoURI)

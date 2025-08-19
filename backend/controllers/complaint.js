@@ -7,8 +7,27 @@ export const getComplaints = async (req, res) => {
 
 export const postComplaints = async (req, res) => {
   const { title, description, location, imageUrl } = req.body;
-  const complaint = new Complaint({ title, description, location, imageUrl });
 
-  const saved = await complaint.save();
-  res.status(201).json(saved);
+  if (!imageUrl) {
+    return res.status(400).json({ message: "Image is required" });
+  }
+
+  try {
+    const complaint = new Complaint({
+      title,
+      description,
+      imageUrl,
+      location,
+    });
+
+    const savedComplaint = await complaint.save();
+
+    res.status(201).json(savedComplaint);
+  } catch (error) {
+    console.error("Upload or save error:", error);
+    res.status(500).json({
+      message: "Failed to upload image or save complaint",
+      error: error.message,
+    });
+  }
 };

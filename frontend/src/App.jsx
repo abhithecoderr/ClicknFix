@@ -39,22 +39,34 @@ function App() {
             {complaints.map((comp) => (
               <div
                 key={comp._id}
-                className="bg-emerald-950/40 border border-emerald-800 rounded-lg p-5 text-gray-100 hover:bg-emerald-900/50 transition-all duration-150"
+                className="bg-emerald-950/40 border border-emerald-800 rounded-lg overflow-hidden hover:bg-emerald-900/50 transition-all duration-150"
               >
-                <img src={comp.imageUrl} className="w-full"/>
-                <h3 className="text-lg font-bold text-emerald-200 mb-2">
-                  {comp.title}
-                </h3>
+                {/* Full-width Image */}
+                <div className="relative">
+                  <img
+                    src={comp.imageUrl}
+                    alt={comp.title}
+                    className="w-full h-auto max-h-80 object-contain object-center bg-black/10 drop-shadow-sm"
+                    loading="lazy"
+                  />
+                </div>
 
-                {comp.description && (
-                  <p className="text-gray-300 text-sm mb-3 leading-relaxed">
-                    {comp.description}
+                {/* Padded Text Content */}
+                <div className="p-5 space-y-3">
+                  <h3 className="text-lg font-bold text-emerald-200">
+                    {comp.title}
+                  </h3>
+
+                  {comp.description && (
+                    <p className="text-gray-300 text-sm leading-relaxed line-clamp-3">
+                      {comp.description}
+                    </p>
+                  )}
+
+                  <p className="text-xs text-emerald-300 flex items-center gap-1">
+                    📍 {comp.location}
                   </p>
-                )}
-
-                <p className="text-xs text-emerald-300 flex items-center gap-1">
-                  📍 {comp.location}
-                </p>
+                </div>
               </div>
             ))}
           </div>

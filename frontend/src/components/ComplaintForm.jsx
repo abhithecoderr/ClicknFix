@@ -1,7 +1,8 @@
 // ComplaintForm.jsx
 import React, { useState } from "react";
 import { postComplaint } from "../services/complaint";
-import CameraCapture from "./CameraCapture"; // ← Make sure you've saved the CameraCapture component
+import CameraCapture from "./CameraCapture";
+import { sendToCloudinary } from "../services/sendToCloudinary";
 
 // List of issue types
 const ISSUE_TYPES = [
@@ -15,23 +16,41 @@ const ISSUE_TYPES = [
 ];
 
 export default function ComplaintForm({ onClose }) {
-  const [step, setStep] = useState(1); // 1: Issue Type, 2: Image, 3: Details
+  const [step, setStep] = useState(1);
   const [data, setData] = useState({
     issueType: "",
-    imageUrl: "", // Will now store base64 image
+    imageUrl: "",
     description: "",
     location: "",
   });
 
-  // Navigation
   const nextStep = () => setStep(step + 1);
   const prevStep = () => setStep(step - 1);
 
-  // Handle photo capture from CameraCapture
-  const handlePhotoCapture = (photoDataUrl) => {
-    setData((prev) => ({ ...prev, imageUrl: photoDataUrl }));
-  };
+  const handlePhotoCapture = async (file) => {
+    if (!file) {
+      // Cleanup on retake/clear
+      if (data.imageUrl && data.imageUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(data.imageUrl);
+      }
+      setData((prev) => ({ ...prev, imageUrl: "", imageFile: null }));
+      return;
+    }
 
+    // Create local preview
+    const previewUrl = URL.createObjectURL(file);
+
+    // Update state with preview
+    setData((prev) => ({ ...prev, imageUrl: previewUrl, imageFile: file }));
+
+    // Upload to Cloudinary and update with real URL
+    try {
+      const cloudinaryUrl = await sendToCloudinary(file);
+      setData((prev) => ({ ...prev, imageUrl: cloudinaryUrl })); // Replace preview with real URL
+    } catch (err) {
+      console.error("Upload failed:", err);
+    }
+  };
   // Handle submission
   const handleSubmit = async (e) => {
     e.preventDefault();
