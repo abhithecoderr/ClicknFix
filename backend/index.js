@@ -2,8 +2,9 @@ import dotenv from "dotenv";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-import router from "./routes/complaintRouter.js";
-import signRouter from "./routes/sign.js";
+import ComplaintRouter from "./routes/complaint.js";
+import signRouter from "./routes/signature.js";
+import townRouter from "./routes/town.js";
 
 dotenv.config();
 
@@ -15,8 +16,9 @@ const mongoURI = process.env.DB_URI;
 app.use(express.json());
 app.use(cors());
 
-app.use(router);
+app.use(ComplaintRouter);
 app.use(signRouter);
+app.use(townRouter);
 
 mongoose
   .connect(mongoURI)

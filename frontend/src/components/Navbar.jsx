@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 const Navbar = () => {
   return (
     <>
@@ -7,31 +9,34 @@ const Navbar = () => {
           <div className="flex items-center justify-between h-16">
             {/* Left: Site Name */}
             <div className="flex-shrink-0">
-              <span className="font-extrabold text-xl text-white">
-                ClickNFix
-              </span>
+              <Link to="/">
+                <span className="font-extrabold text-xl text-white">
+                  ClickNFix
+                </span>{" "}
+              </Link>
             </div>
 
             {/* Center: Navigation Links (Visible only on desktop) */}
             <div className="hidden md:flex items-center justify-center flex-1 space-x-8">
-              <a
-                href="#home"
+              <Link
+                to="/"
                 className="hover:text-emerald-200 transition duration-200 font-medium"
               >
                 Home
-              </a>
-              <a
-                href="#analytics"
+              </Link>
+
+              <Link
+                to="/explore"
+                className="hover:text-emerald-200 transition duration-200 font-medium"
+              >
+                Explore
+              </Link>
+              <Link
+                to="/analytics"
                 className="hover:text-emerald-200 transition duration-200 font-medium"
               >
                 Analytics
-              </a>
-              <a
-                href="#progress"
-                className="hover:text-emerald-200 transition duration-200 font-medium"
-              >
-                Progress
-              </a>
+              </Link>
             </div>
 
             {/* Right: Auth Buttons (Visible only on desktop) */}

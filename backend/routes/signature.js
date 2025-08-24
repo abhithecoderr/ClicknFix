@@ -15,7 +15,7 @@ const signRouter = Router();
 signRouter.get("/sign", (req, res) => {
   try {
     const timestamp = Math.round(Date.now() / 1000);
-    const paramsToSign = { timestamp }; // Minimal
+    const paramsToSign = { timestamp }; 
 
     const signature = cloudinary.utils.api_sign_request(
       paramsToSign,

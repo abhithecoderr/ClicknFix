@@ -1,7 +1,6 @@
-// CameraCapture.js
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 
-const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
+const CameraCapture = ({ onCapture, label = "Capture the Issue" }) => {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [photo, setPhoto] = useState(null); // Object URL for preview
   const [error, setError] = useState("");
@@ -72,6 +71,7 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
   }, [isCameraOpen, isMobile]);
 
   // Take photo with fixed 16:9 output and single compression
+  // Take photo with stretched 16:9 output (no black bars)
   const takePhoto = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -84,30 +84,8 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
     canvas.width = OUTPUT_WIDTH;
     canvas.height = OUTPUT_HEIGHT;
 
-    // Letterbox: black background
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-
-    const videoAspect = video.videoWidth / video.videoHeight;
-    const outputAspect = OUTPUT_WIDTH / OUTPUT_HEIGHT;
-
-    let drawWidth, drawHeight, offsetX, offsetY;
-
-    if (videoAspect > outputAspect) {
-      // Fit height, center horizontally
-      drawHeight = OUTPUT_HEIGHT;
-      drawWidth = OUTPUT_HEIGHT * videoAspect;
-      offsetX = (OUTPUT_WIDTH - drawWidth) / 2;
-      offsetY = 0;
-    } else {
-      // Fit width, center vertically
-      drawWidth = OUTPUT_WIDTH;
-      drawHeight = OUTPUT_WIDTH / videoAspect;
-      offsetX = 0;
-      offsetY = (OUTPUT_HEIGHT - drawHeight) / 2;
-    }
-
-    ctx.drawImage(video, offsetX, offsetY, drawWidth, drawHeight);
+    // ✅ STRETCH the video to fill 16:9 (ignores aspect ratio)
+    ctx.drawImage(video, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 
     // ✅ Single, fast compression pass
     canvas.toBlob(
@@ -125,10 +103,9 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
         if (onCapture) onCapture(file);
       },
       "image/jpeg",
-      0.7 // Balanced quality: ~100–160KB
+      0.7
     );
   };
-
   // Retake photo (cleanup old preview URL)
   const retakePhoto = () => {
     if (photo) {
@@ -139,6 +116,7 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
   };
 
   // Handle file upload fallback with same resizing
+  // Handle file upload fallback with stretched 16:9 output
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -149,29 +127,14 @@ const CameraCapture = ({ onCapture, label = "📸 Capture the Issue" }) => {
       img.onload = () => {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
-        const [width, height] = [960, 540];
+        const width = 960;
+        const height = 540;
+
         canvas.width = width;
         canvas.height = height;
 
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, width, height);
-
-        const aspect = img.width / img.height;
-        let drawWidth, drawHeight, offsetX, offsetY;
-
-        if (aspect > 16 / 9) {
-          drawWidth = width;
-          drawHeight = width / aspect;
-          offsetX = (width - drawWidth) / 2;
-          offsetY = 0;
-        } else {
-          drawHeight = height;
-          drawWidth = height * aspect;
-          offsetX = 0;
-          offsetY = (height - drawHeight) / 2;
-        }
-
-        ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+        // ✅ STRETCH image to fill canvas (ignores original aspect ratio)
+        ctx.drawImage(img, 0, 0, width, height);
 
         canvas.toBlob(
           (blob) => {

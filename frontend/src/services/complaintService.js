@@ -10,3 +10,10 @@ export const getComplaint = async () => {
   return response.data;
 }
 
+export const getComplaintById = async (id) => {
+  const response = await axios.get(`http://localhost:3000/complaint/${id}`);
+  return response.data;
+}
+
+
+

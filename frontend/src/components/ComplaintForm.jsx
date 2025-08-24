@@ -1,18 +1,16 @@
 // ComplaintForm.jsx
 import React, { useState } from "react";
-import { postComplaint } from "../services/complaint";
+import { postComplaint } from "../services/complaintService";
 import CameraCapture from "./CameraCapture";
-import { sendToCloudinary } from "../services/sendToCloudinary";
+import { sendToCloudinary } from "../services/cloudinaryService";
 
 // List of issue types (must match backend enum)
 const ISSUE_TYPES = [
   "Garbage Dump",
-  "Clogged Drain",
-  "Broken Road",
+  "Pothole",
+  "Clogged drain",
   "Water Logging",
-  "Illegal Construction",
-  "Street Light Out",
-  "Other",
+  "Street Light Out"
 ];
 
 export default function ComplaintForm({ onClose }) {
@@ -320,7 +318,13 @@ export default function ComplaintForm({ onClose }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={!data.location || !data.imageUrl || !data.address.state || !data.address.town || !data.address.pincode}
+                  disabled={
+                    !data.location ||
+                    !data.imageUrl ||
+                    !data.address.state ||
+                    !data.address.town ||
+                    !data.address.pincode
+                  }
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-sm font-medium transition"
                 >
                   Submit
